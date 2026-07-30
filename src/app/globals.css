@@ -1,0 +1,108 @@
+@import 'tailwindcss/base';
+@import 'tailwindcss/components';
+@import 'tailwindcss/utilities';
+
+@layer base {
+  :root {
+    --background: 180 20% 99%;
+    --foreground: 200 50% 10%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 200 50% 10%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 200 50% 10%;
+
+    --primary: 173 80% 40%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 180 30% 96%;
+    --secondary-foreground: 180 50% 20%;
+
+    --muted: 180 20% 96%;
+    --muted-foreground: 200 15% 45%;
+
+    --accent: 173 70% 94%;
+    --accent-foreground: 173 90% 25%;
+
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 180 20% 90%;
+    --input: 180 20% 90%;
+    --ring: 173 80% 40%;
+
+    --radius: 0.75rem;
+  }
+
+  .dark {
+    --background: 200 50% 6%;
+    --foreground: 180 20% 98%;
+
+    --card: 200 45% 9%;
+    --card-foreground: 180 20% 98%;
+
+    --popover: 200 45% 9%;
+    --popover-foreground: 180 20% 98%;
+
+    --primary: 173 75% 45%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 200 30% 15%;
+    --secondary-foreground: 180 20% 98%;
+
+    --muted: 200 30% 15%;
+    --muted-foreground: 200 15% 65%;
+
+    --accent: 173 50% 18%;
+    --accent-foreground: 173 80% 85%;
+
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 200 30% 18%;
+    --input: 200 30% 18%;
+    --ring: 173 75% 45%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased font-sans selection:bg-teal-100 selection:text-teal-900;
+  }
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #0d9488;
+}
+
+/* Custom Print styling for Queue Ticket */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #printable-ticket, #printable-ticket * {
+    visibility: visible;
+  }
+  #printable-ticket {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+  }
+}
