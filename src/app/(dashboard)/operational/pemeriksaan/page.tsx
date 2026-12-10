@@ -7,13 +7,6 @@ import { Examination, ParticipantCategory } from '@/types';
 import { useToast } from '@/components/ui/toast';
 import { Edit2, Eye, Stethoscope, Trash2, X } from 'lucide-react';
 
-const CATEGORY_HINTS: Record<ParticipantCategory, string> = {
-  Balita: 'Contoh: LK: 46 cm | LILA: 15 cm | Vit A | Imunisasi Polio | PMT',
-  'Ibu Hamil': 'Contoh: UK: 24M | LILA: 25 cm | Hb: 11.5 g/dL | Imunisasi TT',
-  Remaja: 'Contoh: Hb: 12 g/dL | Tablet Tambah Darah (TTD)',
-  Lansia: 'Contoh: Gula: 120 | Kol: 87 | AU: 60 mg/dL',
-};
-
 export default function PendataanPemeriksaanPage() {
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -38,6 +31,23 @@ export default function PendataanPemeriksaanPage() {
   const [complaints, setComplaints] = useState('');
   const [loading, setLoading] = useState(false);
 
+  // Structured Posyandu fields per category
+  const [balitaService, setBalitaService] = useState('rutin');
+  const [headCircumference, setHeadCircumference] = useState('');
+  const [nutritionStatus, setNutritionStatus] = useState('Normal');
+  const [immunizationType, setImmunizationType] = useState('');
+  const [vitaminADose, setVitaminADose] = useState('Kapsul Merah (200.000 IU)');
+  const [pmtType, setPmtType] = useState('');
+
+  const [gestationalAge, setGestationalAge] = useState('');
+  const [lilaCm, setLilaCm] = useState('');
+  const [hbLevel, setHbLevel] = useState('');
+  const [ttdStatus, setTtdStatus] = useState('Diberikan');
+
+  const [bloodSugar, setBloodSugar] = useState('');
+  const [cholesterol, setCholesterol] = useState('');
+  const [uricAcid, setUricAcid] = useState('');
+
   const [editingExam, setEditingExam] = useState<Examination | null>(null);
   const [viewingExam, setViewingExam] = useState<Examination | null>(null);
 
@@ -46,9 +56,8 @@ export default function PendataanPemeriksaanPage() {
     [participants, participantId]
   );
 
-  const clinicalHint = selectedParticipant
-    ? CATEGORY_HINTS[selectedParticipant.category]
-    : 'Pilih peserta untuk melihat contoh keterangan klinis sesuai kategori';
+  const activeCategory: ParticipantCategory | undefined =
+    editingExam?.participant?.category || selectedParticipant?.category;
 
   const resetForm = () => {
     setEditingExam(null);
@@ -60,6 +69,61 @@ export default function PendataanPemeriksaanPage() {
     setTemperatureC('');
     setClinicalNotes('');
     setComplaints('');
+    setBalitaService('rutin');
+    setHeadCircumference('');
+    setNutritionStatus('Normal');
+    setImmunizationType('');
+    setPmtType('');
+    setGestationalAge('');
+    setLilaCm('');
+    setHbLevel('');
+    setBloodSugar('');
+    setCholesterol('');
+    setUricAcid('');
+  };
+
+  const buildStructuredClinicalNotes = (): string => {
+    if (clinicalNotes.trim()) return clinicalNotes.trim();
+    if (!activeCategory) return '';
+
+    if (activeCategory === 'Balita') {
+      const parts: string[] = [];
+      if (headCircumference) parts.push(`LK: ${headCircumference} cm`);
+      if (nutritionStatus) parts.push(`Gizi: ${nutritionStatus}`);
+      if (balitaService === 'imunisasi' && immunizationType) {
+        parts.push(`Imunisasi: ${immunizationType}`);
+      } else if (balitaService === 'vitamin_a') {
+        parts.push(`Vit A: ${vitaminADose}`);
+      } else if (balitaService === 'pmt' && pmtType) {
+        parts.push(`PMT: ${pmtType}`);
+      }
+      return parts.join(' | ');
+    }
+
+    if (activeCategory === 'Ibu Hamil') {
+      const parts: string[] = [];
+      if (gestationalAge) parts.push(`UK: ${gestationalAge}M`);
+      if (lilaCm) parts.push(`LILA: ${lilaCm} cm`);
+      if (hbLevel) parts.push(`Hb: ${hbLevel} g/dL`);
+      return parts.join(' | ');
+    }
+
+    if (activeCategory === 'Remaja') {
+      const parts: string[] = [];
+      if (hbLevel) parts.push(`Hb: ${hbLevel} g/dL`);
+      if (ttdStatus) parts.push(`TTD: ${ttdStatus}`);
+      return parts.join(' | ');
+    }
+
+    if (activeCategory === 'Lansia') {
+      const parts: string[] = [];
+      if (bloodSugar) parts.push(`Gula: ${bloodSugar}`);
+      if (cholesterol) parts.push(`Kol: ${cholesterol}`);
+      if (uricAcid) parts.push(`AU: ${uricAcid} mg/dL`);
+      return parts.join(' | ');
+    }
+
+    return '';
   };
 
   const handleEditClick = (exam: Examination) => {
@@ -95,6 +159,7 @@ export default function PendataanPemeriksaanPage() {
       return;
     }
 
+    const finalClinicalNotes = buildStructuredClinicalNotes();
     setLoading(true);
     try {
       if (editingExam) {
@@ -104,7 +169,7 @@ export default function PendataanPemeriksaanPage() {
           height_cm: heightCm ? Number(heightCm) : null,
           blood_pressure: bloodPressure,
           temperature_c: temperatureC ? Number(temperatureC) : null,
-          clinical_notes: clinicalNotes,
+          clinical_notes: finalClinicalNotes,
           complaints: complaints || '-',
         });
         toast.success('Pemeriksaan Diperbarui', 'Perubahan hasil pemeriksaan telah disimpan.');
@@ -116,7 +181,7 @@ export default function PendataanPemeriksaanPage() {
           height_cm: heightCm ? Number(heightCm) : null,
           blood_pressure: bloodPressure,
           temperature_c: temperatureC ? Number(temperatureC) : null,
-          clinical_notes: clinicalNotes,
+          clinical_notes: finalClinicalNotes,
           complaints: complaints || '-',
         });
         toast.success('Pemeriksaan Disimpan', 'Data pemeriksaan berhasil dicatat ke Turso.');
@@ -139,7 +204,7 @@ export default function PendataanPemeriksaanPage() {
             {editingExam ? 'Edit Hasil Pemeriksaan' : 'Pendataan / Pemeriksaan Kesehatan'}
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            Catat hasil pengukuran berat badan, tinggi badan, tekanan darah, suhu, dan keterangan klinis Posyandu.
+            Form pemeriksaan otomatis menyesuaikan kategori peserta (Balita, Ibu Hamil, Remaja, Lansia) agar selaras dengan Laporan Pemeriksaan.
           </p>
         </div>
 
@@ -177,6 +242,7 @@ export default function PendataanPemeriksaanPage() {
             </div>
           </div>
 
+          {/* Pengukuran Fisik Umum */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1.5">BB (kg)</label>
@@ -222,14 +288,207 @@ export default function PendataanPemeriksaanPage() {
             </div>
           </div>
 
+          {/* Field Spesifik Kategori (sesuai Laporan Pemeriksaan) */}
+          {!editingExam && activeCategory === 'Balita' && (
+            <div className="p-4 rounded-xl bg-[#0b1322]/70 border border-slate-800 space-y-3">
+              <div className="text-xs font-bold text-emerald-400">Detail Pemeriksaan Balita</div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">Jenis Layanan Balita</label>
+                  <select
+                    value={balitaService}
+                    onChange={e => setBalitaService(e.target.value)}
+                    className="w-full h-9 rounded-lg bg-[#111b2e] border border-slate-700 px-2.5 text-xs text-white"
+                  >
+                    <option value="rutin">Pemeriksaan Rutin Balita</option>
+                    <option value="imunisasi">Imunisasi Balita</option>
+                    <option value="vitamin_a">Pemberian Vitamin A</option>
+                    <option value="pmt">PMT Balita</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">Lingkar Kepala (cm)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={headCircumference}
+                    onChange={e => setHeadCircumference(e.target.value)}
+                    placeholder="46"
+                    className="w-full h-9 rounded-lg bg-[#111b2e] border border-slate-700 px-2.5 text-xs text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">Status Gizi / Stunting</label>
+                  <select
+                    value={nutritionStatus}
+                    onChange={e => setNutritionStatus(e.target.value)}
+                    className="w-full h-9 rounded-lg bg-[#111b2e] border border-slate-700 px-2.5 text-xs text-white"
+                  >
+                    <option value="Normal">Normal</option>
+                    <option value="Gizi Kurang">Gizi Kurang</option>
+                    <option value="Gizi Buruk">Gizi Buruk</option>
+                    <option value="Stunting">Stunting</option>
+                  </select>
+                </div>
+              </div>
+
+              {balitaService === 'imunisasi' && (
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">Jenis Imunisasi</label>
+                  <input
+                    value={immunizationType}
+                    onChange={e => setImmunizationType(e.target.value)}
+                    placeholder="Contoh: Polio 2 / DPT-HB-Hib / Campak MR"
+                    className="w-full h-9 rounded-lg bg-[#111b2e] border border-slate-700 px-2.5 text-xs text-white"
+                  />
+                </div>
+              )}
+
+              {balitaService === 'vitamin_a' && (
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">Dosis Vitamin A</label>
+                  <select
+                    value={vitaminADose}
+                    onChange={e => setVitaminADose(e.target.value)}
+                    className="w-full h-9 rounded-lg bg-[#111b2e] border border-slate-700 px-2.5 text-xs text-white"
+                  >
+                    <option value="Kapsul Biru (100.000 IU)">Kapsul Biru (100.000 IU - 6-11 Bln)</option>
+                    <option value="Kapsul Merah (200.000 IU)">Kapsul Merah (200.000 IU - 1-5 Thn)</option>
+                  </select>
+                </div>
+              )}
+
+              {balitaService === 'pmt' && (
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">Jenis PMT Balita</label>
+                  <input
+                    value={pmtType}
+                    onChange={e => setPmtType(e.target.value)}
+                    placeholder="Contoh: Biskuit Balita / Susu / Telur"
+                    className="w-full h-9 rounded-lg bg-[#111b2e] border border-slate-700 px-2.5 text-xs text-white"
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          {!editingExam && activeCategory === 'Ibu Hamil' && (
+            <div className="p-4 rounded-xl bg-[#0b1322]/70 border border-slate-800 space-y-3">
+              <div className="text-xs font-bold text-pink-400">Detail Pemeriksaan Kehamilan</div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">Usia Kehamilan (Minggu)</label>
+                  <input
+                    type="number"
+                    value={gestationalAge}
+                    onChange={e => setGestationalAge(e.target.value)}
+                    placeholder="24"
+                    className="w-full h-9 rounded-lg bg-[#111b2e] border border-slate-700 px-2.5 text-xs text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">LILA (cm)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={lilaCm}
+                    onChange={e => setLilaCm(e.target.value)}
+                    placeholder="25"
+                    className="w-full h-9 rounded-lg bg-[#111b2e] border border-slate-700 px-2.5 text-xs text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">Hb (g/dL)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={hbLevel}
+                    onChange={e => setHbLevel(e.target.value)}
+                    placeholder="11.5"
+                    className="w-full h-9 rounded-lg bg-[#111b2e] border border-slate-700 px-2.5 text-xs text-white"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {!editingExam && activeCategory === 'Remaja' && (
+            <div className="p-4 rounded-xl bg-[#0b1322]/70 border border-slate-800 space-y-3">
+              <div className="text-xs font-bold text-sky-400">Detail Pemeriksaan Remaja</div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">Hb (g/dL)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={hbLevel}
+                    onChange={e => setHbLevel(e.target.value)}
+                    placeholder="12"
+                    className="w-full h-9 rounded-lg bg-[#111b2e] border border-slate-700 px-2.5 text-xs text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">Tablet Tambah Darah (TTD)</label>
+                  <select
+                    value={ttdStatus}
+                    onChange={e => setTtdStatus(e.target.value)}
+                    className="w-full h-9 rounded-lg bg-[#111b2e] border border-slate-700 px-2.5 text-xs text-white"
+                  >
+                    <option value="Diberikan">Diberikan</option>
+                    <option value="Tidak Diberikan">Tidak Diberikan</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {!editingExam && activeCategory === 'Lansia' && (
+            <div className="p-4 rounded-xl bg-[#0b1322]/70 border border-slate-800 space-y-3">
+              <div className="text-xs font-bold text-amber-400">Detail Pemeriksaan Lansia</div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">Gula Darah (mg/dL)</label>
+                  <input
+                    type="number"
+                    value={bloodSugar}
+                    onChange={e => setBloodSugar(e.target.value)}
+                    placeholder="120"
+                    className="w-full h-9 rounded-lg bg-[#111b2e] border border-slate-700 px-2.5 text-xs text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">Kolesterol (mg/dL)</label>
+                  <input
+                    type="number"
+                    value={cholesterol}
+                    onChange={e => setCholesterol(e.target.value)}
+                    placeholder="87"
+                    className="w-full h-9 rounded-lg bg-[#111b2e] border border-slate-700 px-2.5 text-xs text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">Asam Urat (mg/dL)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={uricAcid}
+                    onChange={e => setUricAcid(e.target.value)}
+                    placeholder="60"
+                    className="w-full h-9 rounded-lg bg-[#111b2e] border border-slate-700 px-2.5 text-xs text-white"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
           <div>
             <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-              Keterangan Klinis (LILA / UK / Hb / Imunisasi / Vit A / Gula / Kolesterol)
+              Keterangan Klinis {editingExam ? '' : '(Opsional jika sudah isi detail di atas)'}
             </label>
             <input
               value={clinicalNotes}
               onChange={e => setClinicalNotes(e.target.value)}
-              placeholder={clinicalHint}
+              placeholder="Akan terisi otomatis dari detail kategori, atau ketik manual"
               className="w-full h-10 rounded-xl bg-[#0b1322] border border-slate-700/80 px-3 text-xs text-white focus:outline-none focus:border-sky-500"
             />
           </div>
