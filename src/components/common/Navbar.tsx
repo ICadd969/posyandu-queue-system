@@ -32,13 +32,13 @@ export function Navbar() {
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2.5 pl-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-full bg-sky-600 text-white font-bold text-xs">
-              {user?.full_name?.charAt(0)?.toUpperCase() || 'O'}
+              O
             </div>
             <div className="hidden sm:block text-left">
               <p className="text-xs font-bold text-white truncate max-w-[160px]">
-                {user?.full_name || 'operator'}
+                Operator Posyandu
               </p>
-              <p className="text-[10px] text-slate-400">Operator Posyandu</p>
+              <p className="text-[10px] text-slate-400">SIDIPAKE RW.07</p>
             </div>
             <Button
               variant="ghost"

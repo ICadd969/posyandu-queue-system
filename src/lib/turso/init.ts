@@ -120,10 +120,10 @@ async function runInitialization(): Promise<void> {
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
           args: [
             'op-101',
-            'operational@posyandu.id',
+            'jabrikjambrong659@gmail.com',
             adminHash,
             'operational',
-            'Siti Rahmawati, S.Kep (Bidan Posyandu)',
+            'Operator Posyandu',
             '081298765432',
             now,
             now,

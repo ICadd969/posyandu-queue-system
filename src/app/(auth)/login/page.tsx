@@ -35,7 +35,7 @@ export default function LoginPage() {
   };
 
   const handleQuickDemo = () => {
-    setEmail('operational@posyandu.id');
+    setEmail('jabrikjambrong659@gmail.com');
     setPassword('admin123');
   };
 
@@ -61,7 +61,7 @@ export default function LoginPage() {
               <Mail className="h-4 w-4 text-slate-400 absolute left-3 top-3" />
               <input
                 type="email"
-                placeholder="operational@posyandu.id"
+                placeholder="jabrikjambrong659@gmail.com"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
                 required
