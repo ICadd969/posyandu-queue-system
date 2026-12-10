@@ -99,13 +99,19 @@ export default function LaporanPemeriksaanPage() {
 
   return (
     <div className="space-y-5">
+      {/* Print-only Official Header */}
+      <div className="hidden print:block border-b-2 border-slate-900 pb-3 mb-4 text-slate-900">
+        <h1 className="text-lg font-bold uppercase">Laporan Pemeriksaan Posyandu — SIDIPAKE</h1>
+        <p className="text-xs">Dicetak pada: {new Date().toLocaleDateString('id-ID')}</p>
+      </div>
+
       {/* Subtitle */}
-      <p className="text-xs text-slate-400">
+      <p className="text-xs text-slate-400 print:hidden">
         Laporan data peserta, hasil pengukuran balita, imunisasi, Vitamin A, PMT, dan pemeriksaan kehamilan
       </p>
 
       {/* Filter & Parameter Laporan Posyandu */}
-      <div className="rounded-2xl bg-[#111b2e] border border-slate-800/90 p-5 space-y-4 shadow-lg">
+      <div className="rounded-2xl bg-[#111b2e] border border-slate-800/90 p-5 space-y-4 shadow-lg print:hidden">
         <div className="flex items-center gap-2 text-sm font-bold text-white">
           <Filter className="h-4 w-4 text-sky-400" />
           Filter &amp; Parameter Laporan Posyandu

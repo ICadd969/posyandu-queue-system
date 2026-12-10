@@ -48,12 +48,12 @@ export function Sidebar() {
     { label: 'Pengaturan', href: '/operational/pengaturan', icon: Settings },
   ];
 
-  const navItems = role === 'operational' ? operationalNav : clientNav;
+  const navItems = operationalNav;
 
   return (
     <>
       {/* Desktop Left Sidebar */}
-      <aside className="hidden md:flex flex-col w-60 border-r border-slate-800/80 bg-[#0d172a] shrink-0 min-h-screen justify-between">
+      <aside className="hidden md:flex flex-col w-60 border-r border-slate-800/80 bg-[#0d172a] shrink-0 min-h-screen justify-between print:hidden">
         <div>
           {/* Brand Header */}
           <div className="h-16 px-4 flex items-center gap-3 border-b border-slate-800/80">
@@ -101,7 +101,7 @@ export function Sidebar() {
       </aside>
 
       {/* Mobile Bottom Navigation Bar */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0d172a]/95 backdrop-blur-md border-t border-slate-800 px-2 py-2 flex items-center justify-around overflow-x-auto">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0d172a]/95 backdrop-blur-md border-t border-slate-800 px-2 py-2 flex items-center justify-around overflow-x-auto print:hidden">
         {navItems.slice(0, 5).map(item => {
           const Icon = item.icon;
           const isActive = pathname === item.href;

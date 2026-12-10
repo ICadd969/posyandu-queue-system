@@ -13,13 +13,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   useEffect(() => {
     if (isLoading) return;
-    if (!user) {
+    if (!user || role !== 'operational') {
       router.replace('/login');
       return;
     }
-    if (pathname.startsWith('/operational') && role !== 'operational') {
-      router.replace('/client');
-    } else if (pathname.startsWith('/client') && role === 'operational') {
+    if (!pathname.startsWith('/operational')) {
       router.replace('/operational');
     }
   }, [isLoading, user, role, pathname, router]);

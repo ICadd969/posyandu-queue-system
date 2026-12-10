@@ -298,6 +298,25 @@ class DataService {
     });
   }
 
+  async updateExamination(
+    id: string,
+    payload: Partial<{
+      exam_date: string;
+      weight_kg: number | null;
+      height_cm: number | null;
+      blood_pressure: string;
+      temperature_c: number | null;
+      clinical_notes: string;
+      complaints: string;
+    }>
+  ): Promise<Examination> {
+    const data = await apiFetch<{ examination: Examination }>(`/api/examinations/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+    return data.examination;
+  }
+
   // --- SETTINGS (SIDIPAKE) ---
   async getSettings(): Promise<PosyanduSettings> {
     const data = await apiFetch<{ settings: PosyanduSettings }>('/api/settings', {

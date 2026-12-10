@@ -1073,3 +1073,77 @@ export async function updatePosyanduSettings(
 
   return getPosyanduSettings();
 }
+
+export async function updateExaminationRecord(
+  id: string,
+  data: Partial<{
+    exam_date: string;
+    weight_kg: number | null;
+    height_cm: number | null;
+    blood_pressure: string;
+    temperature_c: number | null;
+    clinical_notes: string;
+    complaints: string;
+  }>
+): Promise<Examination> {
+  await ensureDbInitialized();
+  const db = getTursoClient();
+
+  const existingRes = await db.execute({
+    sql: `SELECT * FROM examinations WHERE id = ? LIMIT 1`,
+    args: [id],
+  });
+  if (existingRes.rows.length === 0) {
+    throw new AppError('Data pemeriksaan tidak ditemukan.', 404);
+  }
+  const existing = existingRes.rows[0];
+  const now = new Date().toISOString();
+
+  await db.execute({
+    sql: `UPDATE examinations
+          SET exam_date = ?, weight_kg = ?, height_cm = ?, blood_pressure = ?, temperature_c = ?, clinical_notes = ?, complaints = ?, updated_at = ?
+          WHERE id = ?`,
+    args: [
+      data.exam_date ?? String(existing.exam_date),
+      data.weight_kg !== undefined
+        ? data.weight_kg
+        : existing.weight_kg !== null
+        ? Number(existing.weight_kg)
+        : null,
+      data.height_cm !== undefined
+        ? data.height_cm
+        : existing.height_cm !== null
+        ? Number(existing.height_cm)
+        : null,
+      data.blood_pressure !== undefined
+        ? data.blood_pressure.trim()
+        : String(existing.blood_pressure ?? ''),
+      data.temperature_c !== undefined
+        ? data.temperature_c
+        : existing.temperature_c !== null
+        ? Number(existing.temperature_c)
+        : null,
+      data.clinical_notes !== undefined
+        ? data.clinical_notes.trim()
+        : String(existing.clinical_notes ?? ''),
+      data.complaints !== undefined
+        ? data.complaints.trim() || '-'
+        : String(existing.complaints ?? '-'),
+      now,
+      id,
+    ],
+  });
+
+  const res = await db.execute({
+    sql: `SELECT e.*,
+            p.nik AS p_nik, p.full_name AS p_full_name, p.category AS p_category,
+            p.gender AS p_gender, p.birth_date AS p_birth_date, p.phone AS p_phone,
+            p.address AS p_address, p.rt AS p_rt, p.rw AS p_rw,
+            p.created_at AS p_created_at, p.updated_at AS p_updated_at
+          FROM examinations e
+          JOIN participants p ON p.id = e.participant_id
+          WHERE e.id = ? LIMIT 1`,
+    args: [id],
+  });
+  return mapExamination(res.rows[0]);
+}

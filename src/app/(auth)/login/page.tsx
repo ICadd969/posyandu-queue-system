@@ -1,18 +1,14 @@
 'use client';
 
 import React, { useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useToast } from '@/components/ui/toast';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { HeartPulse, Lock, Mail, ShieldCheck, UserCheck } from 'lucide-react';
+import { HeartPulse, Lock, Mail, ShieldCheck } from 'lucide-react';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [selectedRole, setSelectedRole] = useState<'client' | 'operational'>('client');
   const [loading, setLoading] = useState(false);
 
   const { login } = useAuth();
@@ -24,14 +20,13 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      const user = await login(email, password, selectedRole);
-      toast.success('Login Berhasil', `Selamat datang kembali, ${user.full_name}!`);
-
-      if (user.role === 'operational') {
-        router.push('/operational');
-      } else {
-        router.push('/client');
+      const user = await login(email, password, 'operational');
+      if (user.role !== 'operational') {
+        toast.error('Akses Ditolak', 'Halaman ini khusus untuk Operator Posyandu.');
+        return;
       }
+      toast.success('Login Berhasil', `Selamat datang, ${user.full_name}!`);
+      router.push('/operational');
     } catch (err: any) {
       toast.error('Login Gagal', err.message || 'Email atau kata sandi salah.');
     } finally {
@@ -39,121 +34,78 @@ export default function LoginPage() {
     }
   };
 
-  const handleQuickDemo = (role: 'client' | 'operational') => {
-    if (role === 'operational') {
-      setEmail('operational@posyandu.id');
-      setPassword('admin123');
-      setSelectedRole('operational');
-    } else {
-      setEmail('parent@posyandu.id');
-      setPassword('parent123');
-      setSelectedRole('client');
-    }
+  const handleQuickDemo = () => {
+    setEmail('operational@posyandu.id');
+    setPassword('admin123');
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4 py-12">
-      <div className="w-full max-w-md space-y-6 bg-white p-8 rounded-3xl border border-slate-200/80 shadow-xl">
+    <div className="min-h-screen flex items-center justify-center bg-[#0b1322] px-4 py-12">
+      <div className="w-full max-w-md space-y-6 bg-[#111b2e] p-8 rounded-3xl border border-slate-800 shadow-2xl">
         {/* Brand */}
         <div className="text-center space-y-2">
-          <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-600 text-white shadow-md shadow-teal-600/30">
+          <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-500 to-cyan-400 text-white shadow-lg shadow-sky-500/30">
             <HeartPulse className="h-7 w-7" />
           </div>
-          <h2 className="text-2xl font-black text-slate-900 tracking-tight">Masuk ke Akun Anda</h2>
-          <p className="text-xs text-slate-500">
-            Sistem Administrasi & Antrian Posyandu Digital
+          <h2 className="text-2xl font-black text-white tracking-tight">SIDIPAKE</h2>
+          <p className="text-xs text-sky-400 font-medium">
+            Sistem Digital Posyandu • Portal Operator
           </p>
-        </div>
-
-        {/* Role Selector Tabs */}
-        <div className="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-2xl border border-slate-200">
-          <button
-            type="button"
-            onClick={() => setSelectedRole('client')}
-            className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
-              selectedRole === 'client'
-                ? 'bg-white text-teal-700 shadow-sm'
-                : 'text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <UserCheck className="h-4 w-4" /> Orang Tua (Client)
-          </button>
-          <button
-            type="button"
-            onClick={() => setSelectedRole('operational')}
-            className={`flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
-              selectedRole === 'operational'
-                ? 'bg-white text-teal-700 shadow-sm'
-                : 'text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <ShieldCheck className="h-4 w-4" /> Petugas (Operational)
-          </button>
         </div>
 
         {/* Form */}
         <form onSubmit={handleLogin} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Alamat Email</label>
-            <Input
-              type="email"
-              placeholder="nama@email.com"
-              value={email}
-              onChange={e => setEmail(e.target.value)}
-              icon={<Mail className="h-4 w-4" />}
-              required
-            />
+            <label className="block text-xs font-bold text-slate-300 mb-1.5">Alamat Email</label>
+            <div className="relative">
+              <Mail className="h-4 w-4 text-slate-400 absolute left-3 top-3" />
+              <input
+                type="email"
+                placeholder="operational@posyandu.id"
+                value={email}
+                onChange={e => setEmail(e.target.value)}
+                required
+                className="w-full h-10 rounded-xl bg-[#0b1322] border border-slate-700 pl-9 pr-3 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-500"
+              />
+            </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Kata Sandi</label>
-            <Input
-              type="password"
-              placeholder="••••••••"
-              value={password}
-              onChange={e => setPassword(e.target.value)}
-              icon={<Lock className="h-4 w-4" />}
-              required
-            />
+            <label className="block text-xs font-bold text-slate-300 mb-1.5">Kata Sandi</label>
+            <div className="relative">
+              <Lock className="h-4 w-4 text-slate-400 absolute left-3 top-3" />
+              <input
+                type="password"
+                placeholder="••••••••"
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                required
+                className="w-full h-10 rounded-xl bg-[#0b1322] border border-slate-700 pl-9 pr-3 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-500"
+              />
+            </div>
           </div>
 
-          <Button type="submit" disabled={loading} className="w-full bg-teal-600 hover:bg-teal-700 h-11 text-base font-bold">
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full h-11 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-bold transition-colors shadow-lg shadow-sky-600/20"
+          >
             {loading ? 'Memproses...' : 'Masuk Sekarang'}
-          </Button>
+          </button>
         </form>
 
-        {/* Quick Demo Login Preset Buttons */}
-        <div className="pt-4 border-t border-slate-100 space-y-2">
-          <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider text-center">
-            Login Demo Instan (1-Klik)
+        {/* Quick Demo Button */}
+        <div className="pt-4 border-t border-slate-800 space-y-2">
+          <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider text-center">
+            Akun Demo Operator
           </p>
-          <div className="grid grid-cols-2 gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => handleQuickDemo('client')}
-              className="text-xs border-teal-200 text-teal-800 hover:bg-teal-50"
-            >
-              Demo Orang Tua
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => handleQuickDemo('operational')}
-              className="text-xs border-slate-300 text-slate-800 hover:bg-slate-100"
-            >
-              Demo Petugas
-            </Button>
-          </div>
-        </div>
-
-        <div className="text-center text-xs text-slate-500">
-          Belum memiliki akun?{' '}
-          <Link href="/register" className="font-bold text-teal-600 hover:underline">
-            Daftar di sini
-          </Link>
+          <button
+            type="button"
+            onClick={handleQuickDemo}
+            className="w-full h-9 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700 text-sky-400 text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
+          >
+            <ShieldCheck className="h-4 w-4" /> Isi Akun Demo Operator
+          </button>
         </div>
       </div>
     </div>
