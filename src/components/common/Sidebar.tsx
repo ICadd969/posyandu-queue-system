@@ -101,7 +101,7 @@ export function Sidebar() {
       </aside>
 
       {/* Mobile Bottom Navigation Bar */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0d172a]/95 backdrop-blur-md border-t border-slate-800 px-2 py-2 flex items-center justify-start gap-1 overflow-x-auto print:hidden">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 w-full z-40 bg-[#0d172a]/95 backdrop-blur-md border-t border-slate-800 px-2 py-2 flex items-center justify-start gap-1 overflow-x-auto touch-pan-x print:hidden">
         {navItems.map(item => {
           const Icon = item.icon;
           const isActive = pathname === item.href;
