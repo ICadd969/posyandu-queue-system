@@ -1,6 +1,9 @@
 import {
   Child,
+  Examination,
   OperationalStats,
+  Participant,
+  PosyanduSettings,
   Profile,
   QueueStatus,
   Registration,
@@ -212,6 +215,103 @@ class DataService {
       cache: 'no-store',
     });
     return data.stats;
+  }
+
+  // --- PARTICIPANTS (SIDIPAKE) ---
+  async getParticipants(category?: string, search?: string): Promise<Participant[]> {
+    const params = new URLSearchParams();
+    if (category && category !== 'all') params.set('category', category);
+    if (search && search.trim() !== '') params.set('search', search.trim());
+    const qs = params.toString();
+    const data = await apiFetch<{ participants: Participant[] }>(
+      `/api/participants${qs ? `?${qs}` : ''}`,
+      { cache: 'no-store' }
+    );
+    return data.participants;
+  }
+
+  async createParticipant(
+    payload: Omit<Participant, 'id' | 'created_at' | 'updated_at'>
+  ): Promise<Participant> {
+    const data = await apiFetch<{ participant: Participant }>('/api/participants', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return data.participant;
+  }
+
+  async updateParticipant(
+    id: string,
+    payload: Partial<Participant>
+  ): Promise<Participant> {
+    const data = await apiFetch<{ participant: Participant }>(`/api/participants/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+    return data.participant;
+  }
+
+  async deleteParticipant(id: string): Promise<void> {
+    await apiFetch<{ success: boolean }>(`/api/participants/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
+  // --- EXAMINATIONS (SIDIPAKE) ---
+  async getExaminations(filters?: {
+    category?: string;
+    month?: string;
+    year?: string;
+  }): Promise<Examination[]> {
+    const params = new URLSearchParams();
+    if (filters?.category && filters.category !== 'all') params.set('category', filters.category);
+    if (filters?.month && filters.month !== 'all') params.set('month', filters.month);
+    if (filters?.year && filters.year !== 'all') params.set('year', filters.year);
+    const qs = params.toString();
+    const data = await apiFetch<{ examinations: Examination[] }>(
+      `/api/examinations${qs ? `?${qs}` : ''}`,
+      { cache: 'no-store' }
+    );
+    return data.examinations;
+  }
+
+  async createExamination(payload: {
+    participant_id: string;
+    exam_date: string;
+    weight_kg?: number | null;
+    height_cm?: number | null;
+    blood_pressure?: string;
+    temperature_c?: number | null;
+    clinical_notes?: string;
+    complaints?: string;
+  }): Promise<Examination> {
+    const data = await apiFetch<{ examination: Examination }>('/api/examinations', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return data.examination;
+  }
+
+  async deleteExamination(id: string): Promise<void> {
+    await apiFetch<{ success: boolean }>(`/api/examinations/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
+  // --- SETTINGS (SIDIPAKE) ---
+  async getSettings(): Promise<PosyanduSettings> {
+    const data = await apiFetch<{ settings: PosyanduSettings }>('/api/settings', {
+      cache: 'no-store',
+    });
+    return data.settings;
+  }
+
+  async updateSettings(payload: Partial<PosyanduSettings>): Promise<PosyanduSettings> {
+    const data = await apiFetch<{ settings: PosyanduSettings }>('/api/settings', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+    return data.settings;
   }
 }
 

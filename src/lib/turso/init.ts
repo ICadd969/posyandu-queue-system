@@ -61,6 +61,41 @@ const SCHEMA_STATEMENTS = [
   `CREATE INDEX IF NOT EXISTS idx_registrations_schedule_id ON registrations(schedule_id)`,
   `CREATE INDEX IF NOT EXISTS idx_registrations_child_id ON registrations(child_id)`,
   `CREATE INDEX IF NOT EXISTS idx_registrations_status ON registrations(status)`,
+  `CREATE TABLE IF NOT EXISTS participants (
+    id TEXT PRIMARY KEY,
+    nik TEXT NOT NULL UNIQUE,
+    full_name TEXT NOT NULL,
+    category TEXT NOT NULL CHECK (category IN ('Balita', 'Ibu Hamil', 'Remaja', 'Lansia')),
+    gender TEXT NOT NULL CHECK (gender IN ('Laki-laki', 'Perempuan')),
+    birth_date TEXT NOT NULL,
+    phone TEXT NOT NULL DEFAULT '',
+    address TEXT NOT NULL DEFAULT '',
+    rt TEXT NOT NULL DEFAULT '001',
+    rw TEXT NOT NULL DEFAULT '001',
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  )`,
+  `CREATE TABLE IF NOT EXISTS examinations (
+    id TEXT PRIMARY KEY,
+    participant_id TEXT NOT NULL REFERENCES participants(id) ON DELETE CASCADE,
+    exam_date TEXT NOT NULL,
+    weight_kg REAL,
+    height_cm REAL,
+    blood_pressure TEXT NOT NULL DEFAULT '',
+    temperature_c REAL,
+    clinical_notes TEXT NOT NULL DEFAULT '',
+    complaints TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  )`,
+  `CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_participants_category ON participants(category)`,
+  `CREATE INDEX IF NOT EXISTS idx_participants_nik ON participants(nik)`,
+  `CREATE INDEX IF NOT EXISTS idx_examinations_participant_id ON examinations(participant_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_examinations_exam_date ON examinations(exam_date)`,
 ];
 
 async function runInitialization(): Promise<void> {
@@ -245,6 +280,62 @@ async function runInitialization(): Promise<void> {
       'write'
     );
   }
+
+  const participantCountRes = await db.execute('SELECT COUNT(*) AS count FROM participants');
+  const participantCount = Number(participantCountRes.rows[0]?.count ?? 0);
+
+  if (participantCount === 0) {
+    const now = new Date().toISOString();
+    await db.batch(
+      [
+        {
+          sql: `INSERT OR IGNORE INTO participants (id, nik, full_name, category, gender, birth_date, phone, address, rt, rw, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          args: ['part-1', '6362728717182168', 'Feby', 'Ibu Hamil', 'Perempuan', '1996-05-12', '081234567801', 'Jl. Melati No. 10', '001', '002', now, now],
+        },
+        {
+          sql: `INSERT OR IGNORE INTO participants (id, nik, full_name, category, gender, birth_date, phone, address, rt, rw, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          args: ['part-2', '9329743924792749', 'jul fadli', 'Remaja', 'Laki-laki', '2010-03-20', '081234567802', 'Jl. Mawar No. 4', '002', '002', now, now],
+        },
+        {
+          sql: `INSERT OR IGNORE INTO participants (id, nik, full_name, category, gender, birth_date, phone, address, rt, rw, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          args: ['part-3', '8218325138618313', 'fauja', 'Lansia', 'Perempuan', '1958-11-05', '081234567803', 'Jl. Anggrek No. 7', '003', '001', now, now],
+        },
+        {
+          sql: `INSERT OR IGNORE INTO participants (id, nik, full_name, category, gender, birth_date, phone, address, rt, rw, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          args: ['part-4', '3201012345670001', 'Ananda Rizky Pratama', 'Balita', 'Laki-laki', '2024-03-15', '081234567890', 'Jl. Kenanga No. 2', '003', '005', now, now],
+        },
+        {
+          sql: `INSERT OR IGNORE INTO examinations (id, participant_id, exam_date, weight_kg, height_cm, blood_pressure, temperature_c, clinical_notes, complaints, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          args: ['exam-1', 'part-1', '2026-08-20', 70, null, '120/80', null, 'UK: 24M | LILA: 25 cm', 'mual,pusing', now, now],
+        },
+        {
+          sql: `INSERT OR IGNORE INTO examinations (id, participant_id, exam_date, weight_kg, height_cm, blood_pressure, temperature_c, clinical_notes, complaints, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          args: ['exam-2', 'part-2', '2026-08-20', 90, 180, '120/70', 36, 'Hb: 12 g/dL', '-', now, now],
+        },
+        {
+          sql: `INSERT OR IGNORE INTO examinations (id, participant_id, exam_date, weight_kg, height_cm, blood_pressure, temperature_c, clinical_notes, complaints, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          args: ['exam-3', 'part-3', '2026-08-20', 60, 155, '130/80', 37, 'Gula: 120 | Kol: 87 | AU: 60 mg/dL', '-', now, now],
+        },
+      ],
+      'write'
+    );
+  }
+
+  await db.batch(
+    [
+      { sql: `INSERT OR IGNORE INTO settings (key, value) VALUES ('app_name', 'SIDIPAKE')`, args: [] },
+      { sql: `INSERT OR IGNORE INTO settings (key, value) VALUES ('app_subtitle', 'Sistem Digital Posyandu Kecubung')`, args: [] },
+      { sql: `INSERT OR IGNORE INTO settings (key, value) VALUES ('kelurahan', 'Kel. Karang Tengah')`, args: [] },
+    ],
+    'write'
+  );
 }
 
 export async function ensureDbInitialized(): Promise<void> {

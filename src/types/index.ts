@@ -80,3 +80,41 @@ export interface AgeResult {
   months: number;
   formatted: string;
 }
+
+export type ParticipantCategory = 'Balita' | 'Ibu Hamil' | 'Remaja' | 'Lansia';
+
+export interface Participant {
+  id: string;
+  nik: string;
+  full_name: string;
+  category: ParticipantCategory;
+  gender: Gender;
+  birth_date: string;
+  phone: string;
+  address: string;
+  rt: string;
+  rw: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Examination {
+  id: string;
+  participant_id: string;
+  exam_date: string;
+  weight_kg: number | null;
+  height_cm: number | null;
+  blood_pressure: string;
+  temperature_c: number | null;
+  clinical_notes: string;
+  complaints: string;
+  created_at: string;
+  updated_at: string;
+  participant?: Participant;
+}
+
+export interface PosyanduSettings {
+  app_name: string;
+  app_subtitle: string;
+  kelurahan: string;
+}

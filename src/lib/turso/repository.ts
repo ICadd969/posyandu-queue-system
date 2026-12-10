@@ -6,8 +6,12 @@ import { hashPassword, verifyPassword } from '@/lib/auth/password';
 import { calculateAge, isRegistrationAllowed } from '@/lib/utils';
 import type {
   Child,
+  Examination,
   Gender,
   OperationalStats,
+  Participant,
+  ParticipantCategory,
+  PosyanduSettings,
   Profile,
   QueueStatus,
   Registration,
@@ -739,4 +743,333 @@ export async function getOperationalStatsRecord(): Promise<OperationalStats> {
     completedCount: Number(regRow?.completed_cnt ?? 0),
     cancelledCount: Number(regRow?.cancelled_cnt ?? 0),
   };
+}
+
+
+// --- PARTICIPANTS (SIDIPAKE) ---
+
+function mapParticipant(row: Row): Participant {
+  return {
+    id: String(row.id),
+    nik: String(row.nik),
+    full_name: String(row.full_name),
+    category: String(row.category) as ParticipantCategory,
+    gender: String(row.gender) as Gender,
+    birth_date: String(row.birth_date),
+    phone: String(row.phone ?? ''),
+    address: String(row.address ?? ''),
+    rt: String(row.rt ?? '001'),
+    rw: String(row.rw ?? '001'),
+    created_at: String(row.created_at),
+    updated_at: String(row.updated_at),
+  };
+}
+
+function mapExamination(row: Row): Examination {
+  const participant: Participant = {
+    id: String(row.participant_id),
+    nik: String(row.p_nik),
+    full_name: String(row.p_full_name),
+    category: String(row.p_category) as ParticipantCategory,
+    gender: String(row.p_gender) as Gender,
+    birth_date: String(row.p_birth_date),
+    phone: String(row.p_phone ?? ''),
+    address: String(row.p_address ?? ''),
+    rt: String(row.p_rt ?? '001'),
+    rw: String(row.p_rw ?? '001'),
+    created_at: String(row.p_created_at),
+    updated_at: String(row.p_updated_at),
+  };
+
+  return {
+    id: String(row.id),
+    participant_id: String(row.participant_id),
+    exam_date: String(row.exam_date),
+    weight_kg: row.weight_kg !== null && row.weight_kg !== undefined ? Number(row.weight_kg) : null,
+    height_cm: row.height_cm !== null && row.height_cm !== undefined ? Number(row.height_cm) : null,
+    blood_pressure: String(row.blood_pressure ?? ''),
+    temperature_c:
+      row.temperature_c !== null && row.temperature_c !== undefined
+        ? Number(row.temperature_c)
+        : null,
+    clinical_notes: String(row.clinical_notes ?? ''),
+    complaints: String(row.complaints ?? ''),
+    created_at: String(row.created_at),
+    updated_at: String(row.updated_at),
+    participant,
+  };
+}
+
+export async function listParticipants(filters?: {
+  category?: string;
+  search?: string;
+}): Promise<Participant[]> {
+  await ensureDbInitialized();
+  const db = getTursoClient();
+
+  const conditions: string[] = [];
+  const args: string[] = [];
+
+  if (filters?.category && filters.category !== 'all') {
+    conditions.push('category = ?');
+    args.push(filters.category);
+  }
+  if (filters?.search && filters.search.trim() !== '') {
+    const q = `%${filters.search.trim().toLowerCase()}%`;
+    conditions.push('(LOWER(full_name) LIKE ? OR LOWER(nik) LIKE ?)');
+    args.push(q, q);
+  }
+
+  const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+  const res = await db.execute({
+    sql: `SELECT * FROM participants ${whereClause} ORDER BY created_at DESC`,
+    args,
+  });
+
+  return res.rows.map(mapParticipant);
+}
+
+export async function createParticipantRecord(data: {
+  nik: string;
+  full_name: string;
+  category: ParticipantCategory;
+  gender: Gender;
+  birth_date: string;
+  phone?: string;
+  address?: string;
+  rt?: string;
+  rw?: string;
+}): Promise<Participant> {
+  await ensureDbInitialized();
+  const db = getTursoClient();
+
+  const dup = await db.execute({
+    sql: `SELECT id FROM participants WHERE nik = ? LIMIT 1`,
+    args: [data.nik.trim()],
+  });
+  if (dup.rows.length > 0) {
+    throw new AppError('NIK peserta sudah terdaftar.', 409);
+  }
+
+  const id = randomUUID();
+  const now = new Date().toISOString();
+  await db.execute({
+    sql: `INSERT INTO participants (id, nik, full_name, category, gender, birth_date, phone, address, rt, rw, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    args: [
+      id,
+      data.nik.trim(),
+      data.full_name.trim(),
+      data.category,
+      data.gender,
+      data.birth_date,
+      (data.phone ?? '').trim(),
+      (data.address ?? '').trim(),
+      (data.rt ?? '001').trim(),
+      (data.rw ?? '001').trim(),
+      now,
+      now,
+    ],
+  });
+
+  const res = await db.execute({ sql: `SELECT * FROM participants WHERE id = ? LIMIT 1`, args: [id] });
+  return mapParticipant(res.rows[0]);
+}
+
+export async function updateParticipantRecord(
+  id: string,
+  data: Partial<{
+    nik: string;
+    full_name: string;
+    category: ParticipantCategory;
+    gender: Gender;
+    birth_date: string;
+    phone: string;
+    address: string;
+    rt: string;
+    rw: string;
+  }>
+): Promise<Participant> {
+  await ensureDbInitialized();
+  const db = getTursoClient();
+
+  const existingRes = await db.execute({
+    sql: `SELECT * FROM participants WHERE id = ? LIMIT 1`,
+    args: [id],
+  });
+  if (existingRes.rows.length === 0) {
+    throw new AppError('Data peserta tidak ditemukan.', 404);
+  }
+  const existing = mapParticipant(existingRes.rows[0]);
+  const now = new Date().toISOString();
+
+  await db.execute({
+    sql: `UPDATE participants
+          SET nik = ?, full_name = ?, category = ?, gender = ?, birth_date = ?, phone = ?, address = ?, rt = ?, rw = ?, updated_at = ?
+          WHERE id = ?`,
+    args: [
+      data.nik !== undefined ? data.nik.trim() : existing.nik,
+      data.full_name !== undefined ? data.full_name.trim() : existing.full_name,
+      data.category ?? existing.category,
+      data.gender ?? existing.gender,
+      data.birth_date ?? existing.birth_date,
+      data.phone !== undefined ? data.phone.trim() : existing.phone,
+      data.address !== undefined ? data.address.trim() : existing.address,
+      data.rt !== undefined ? data.rt.trim() : existing.rt,
+      data.rw !== undefined ? data.rw.trim() : existing.rw,
+      now,
+      id,
+    ],
+  });
+
+  const updatedRes = await db.execute({
+    sql: `SELECT * FROM participants WHERE id = ? LIMIT 1`,
+    args: [id],
+  });
+  return mapParticipant(updatedRes.rows[0]);
+}
+
+export async function deleteParticipantRecord(id: string): Promise<void> {
+  await ensureDbInitialized();
+  const db = getTursoClient();
+  await db.execute({ sql: `PRAGMA foreign_keys = ON`, args: [] });
+  await db.execute({ sql: `DELETE FROM participants WHERE id = ?`, args: [id] });
+}
+
+// --- EXAMINATIONS (SIDIPAKE) ---
+
+export async function listExaminations(filters?: {
+  category?: string;
+  month?: string;
+  year?: string;
+}): Promise<Examination[]> {
+  await ensureDbInitialized();
+  const db = getTursoClient();
+
+  const conditions: string[] = [];
+  const args: string[] = [];
+
+  if (filters?.category && filters.category !== 'all') {
+    conditions.push('p.category = ?');
+    args.push(filters.category);
+  }
+  if (filters?.year && filters.year !== 'all') {
+    conditions.push("substr(e.exam_date, 1, 4) = ?");
+    args.push(filters.year);
+  }
+  if (filters?.month && filters.month !== 'all') {
+    conditions.push("substr(e.exam_date, 6, 2) = ?");
+    args.push(filters.month.padStart(2, '0'));
+  }
+
+  const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+  const res = await db.execute({
+    sql: `SELECT e.*,
+            p.nik AS p_nik, p.full_name AS p_full_name, p.category AS p_category,
+            p.gender AS p_gender, p.birth_date AS p_birth_date, p.phone AS p_phone,
+            p.address AS p_address, p.rt AS p_rt, p.rw AS p_rw,
+            p.created_at AS p_created_at, p.updated_at AS p_updated_at
+          FROM examinations e
+          JOIN participants p ON p.id = e.participant_id
+          ${whereClause}
+          ORDER BY e.exam_date DESC, e.created_at DESC`,
+    args,
+  });
+
+  return res.rows.map(mapExamination);
+}
+
+export async function createExaminationRecord(data: {
+  participant_id: string;
+  exam_date: string;
+  weight_kg?: number | null;
+  height_cm?: number | null;
+  blood_pressure?: string;
+  temperature_c?: number | null;
+  clinical_notes?: string;
+  complaints?: string;
+}): Promise<Examination> {
+  await ensureDbInitialized();
+  const db = getTursoClient();
+
+  const id = randomUUID();
+  const now = new Date().toISOString();
+
+  await db.execute({
+    sql: `INSERT INTO examinations (id, participant_id, exam_date, weight_kg, height_cm, blood_pressure, temperature_c, clinical_notes, complaints, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    args: [
+      id,
+      data.participant_id,
+      data.exam_date,
+      data.weight_kg ?? null,
+      data.height_cm ?? null,
+      (data.blood_pressure ?? '').trim(),
+      data.temperature_c ?? null,
+      (data.clinical_notes ?? '').trim(),
+      (data.complaints ?? '-').trim() || '-',
+      now,
+      now,
+    ],
+  });
+
+  const res = await db.execute({
+    sql: `SELECT e.*,
+            p.nik AS p_nik, p.full_name AS p_full_name, p.category AS p_category,
+            p.gender AS p_gender, p.birth_date AS p_birth_date, p.phone AS p_phone,
+            p.address AS p_address, p.rt AS p_rt, p.rw AS p_rw,
+            p.created_at AS p_created_at, p.updated_at AS p_updated_at
+          FROM examinations e
+          JOIN participants p ON p.id = e.participant_id
+          WHERE e.id = ? LIMIT 1`,
+    args: [id],
+  });
+  return mapExamination(res.rows[0]);
+}
+
+export async function deleteExaminationRecord(id: string): Promise<void> {
+  await ensureDbInitialized();
+  const db = getTursoClient();
+  await db.execute({ sql: `DELETE FROM examinations WHERE id = ?`, args: [id] });
+}
+
+// --- SETTINGS (SIDIPAKE) ---
+
+export async function getPosyanduSettings(): Promise<PosyanduSettings> {
+  await ensureDbInitialized();
+  const db = getTursoClient();
+  const res = await db.execute(`SELECT key, value FROM settings`);
+  const map: Record<string, string> = {};
+  for (const row of res.rows) {
+    map[String(row.key)] = String(row.value);
+  }
+  return {
+    app_name: map.app_name || 'SIDIPAKE',
+    app_subtitle: map.app_subtitle || 'Sistem Digital Posyandu Kecubung',
+    kelurahan: map.kelurahan || 'Kel. Karang Tengah',
+  };
+}
+
+export async function updatePosyanduSettings(
+  data: Partial<PosyanduSettings>
+): Promise<PosyanduSettings> {
+  await ensureDbInitialized();
+  const db = getTursoClient();
+
+  const entries: Array<[string, string]> = [];
+  if (data.app_name !== undefined) entries.push(['app_name', data.app_name.trim()]);
+  if (data.app_subtitle !== undefined) entries.push(['app_subtitle', data.app_subtitle.trim()]);
+  if (data.kelurahan !== undefined) entries.push(['kelurahan', data.kelurahan.trim()]);
+
+  if (entries.length > 0) {
+    await db.batch(
+      entries.map(([key, value]) => ({
+        sql: `INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+        args: [key, value],
+      })),
+      'write'
+    );
+  }
+
+  return getPosyanduSettings();
 }
