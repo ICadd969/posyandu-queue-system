@@ -101,8 +101,8 @@ export function Sidebar() {
       </aside>
 
       {/* Mobile Bottom Navigation Bar */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0d172a]/95 backdrop-blur-md border-t border-slate-800 px-2 py-2 flex items-center justify-around overflow-x-auto print:hidden">
-        {navItems.slice(0, 5).map(item => {
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0d172a]/95 backdrop-blur-md border-t border-slate-800 px-2 py-2 flex items-center justify-start gap-1 overflow-x-auto print:hidden">
+        {navItems.map(item => {
           const Icon = item.icon;
           const isActive = pathname === item.href;
           return (
@@ -110,12 +110,12 @@ export function Sidebar() {
               key={item.href}
               href={item.href}
               className={cn(
-                'flex flex-col items-center gap-1 py-1 px-2 rounded-lg text-[10px] font-semibold transition-all shrink-0',
+                'flex flex-col items-center gap-1 py-1 px-2.5 rounded-lg text-[10px] font-semibold transition-all shrink-0 min-w-[68px]',
                 isActive ? 'text-sky-400 font-bold' : 'text-slate-400'
               )}
             >
               <Icon className={cn('h-4 w-4', isActive ? 'text-sky-400' : 'text-slate-500')} />
-              <span className="truncate max-w-[64px]">{item.label}</span>
+              <span className="truncate max-w-[68px]">{item.label}</span>
             </Link>
           );
         })}
