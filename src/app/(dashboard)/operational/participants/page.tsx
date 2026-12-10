@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { dataService } from '@/services/dataService';
 import { QueueStatus, Registration } from '@/types';
 import { useToast } from '@/components/ui/toast';
@@ -21,7 +22,7 @@ import {
 
 export default function OperationalParticipantsPage() {
   const toast = useToast();
-  const schedules = dataService.getSchedules();
+  const queryClient = useQueryClient();
 
   const [search, setSearch] = useState('');
   const [selectedScheduleId, setSelectedScheduleId] = useState<string>('all');
@@ -33,18 +34,25 @@ export default function OperationalParticipantsPage() {
 
   const [selectedTicket, setSelectedTicket] = useState<Registration | null>(null);
 
+  const { data: schedules = [] } = useQuery({
+    queryKey: ['schedules'],
+    queryFn: () => dataService.getSchedules(),
+  });
+
   // Fetch all registrations enriched
-  const allRegistrations = useMemo(() => {
-    return dataService.getRegistrations(
-      undefined,
-      selectedScheduleId === 'all' ? undefined : selectedScheduleId,
-      search
-    );
-  }, [selectedScheduleId, search]);
+  const { data: allRegistrations = [] } = useQuery({
+    queryKey: ['registrations', 'participants', selectedScheduleId, search],
+    queryFn: () =>
+      dataService.getRegistrations(
+        undefined,
+        selectedScheduleId === 'all' ? undefined : selectedScheduleId,
+        search
+      ),
+  });
 
   // Filter by status
   const filteredRegistrations = useMemo(() => {
-    let result = allRegistrations;
+    let result = [...allRegistrations];
     if (selectedStatus !== 'all') {
       result = result.filter(r => r.status === selectedStatus);
     }
@@ -83,13 +91,13 @@ export default function OperationalParticipantsPage() {
     }
   };
 
-  const handleStatusChange = (id: string, status: QueueStatus) => {
+  const handleStatusChange = async (id: string, status: QueueStatus) => {
     try {
-      dataService.updateRegistrationStatus(id, status);
+      await dataService.updateRegistrationStatus(id, status);
       toast.success('Status Diperbarui', `Status antrian berhasil diubah ke ${status}.`);
-      // Force re-render
-      setSearch(prev => prev + ' ');
-      setTimeout(() => setSearch(prev => prev.trim()), 10);
+      await queryClient.invalidateQueries({ queryKey: ['registrations'] });
+      await queryClient.invalidateQueries({ queryKey: ['stats'] });
+      await queryClient.invalidateQueries({ queryKey: ['schedules'] });
     } catch (err: any) {
       toast.error('Gagal', err.message);
     }

@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -9,6 +10,12 @@ import { HeartPulse, LogOut, User, ShieldCheck, UserCheck } from 'lucide-react';
 
 export function Navbar() {
   const { user, role, switchRole, logout } = useAuth();
+  const router = useRouter();
+
+  const handleRoleSwitch = async (targetRole: 'client' | 'operational') => {
+    await switchRole(targetRole);
+    router.push(targetRole === 'operational' ? '/operational' : '/client');
+  };
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-slate-200/80 bg-white/80 backdrop-blur-md">
@@ -29,7 +36,7 @@ export function Navbar() {
           {/* Role Switcher Button for Demo/Test */}
           <div className="hidden sm:flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
             <button
-              onClick={() => switchRole('client')}
+              onClick={() => handleRoleSwitch('client')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                 role === 'client' ? 'bg-white text-teal-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
               }`}
@@ -38,7 +45,7 @@ export function Navbar() {
               Orang Tua (Client)
             </button>
             <button
-              onClick={() => switchRole('operational')}
+              onClick={() => handleRoleSwitch('operational')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                 role === 'operational' ? 'bg-white text-teal-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
               }`}

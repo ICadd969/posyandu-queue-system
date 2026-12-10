@@ -22,6 +22,9 @@ yarn-error.log*
 .env*.local
 .env
 
+# local turso sqlite db
+/turso/local.db*
+
 # vercel
 .vercel
 

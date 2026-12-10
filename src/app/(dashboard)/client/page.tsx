@@ -2,9 +2,10 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { dataService } from '@/services/dataService';
-import { Registration, Schedule } from '@/types';
+import { Registration } from '@/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -25,11 +26,28 @@ export default function ClientDashboardPage() {
   const { user } = useAuth();
   const [selectedTicket, setSelectedTicket] = useState<Registration | null>(null);
 
-  const children = dataService.getChildren(user?.id);
-  const registrations = dataService.getRegistrations().filter(
+  const { data: children = [] } = useQuery({
+    queryKey: ['children', user?.id],
+    queryFn: () => dataService.getChildren(user?.id),
+    enabled: !!user?.id,
+  });
+
+  const { data: allRegistrations = [] } = useQuery({
+    queryKey: ['registrations', 'client', user?.id],
+    queryFn: () => dataService.getRegistrations(),
+    enabled: !!user?.id,
+  });
+
+  const { data: allSchedules = [] } = useQuery({
+    queryKey: ['schedules'],
+    queryFn: () => dataService.getSchedules(),
+    enabled: !!user?.id,
+  });
+
+  const registrations = allRegistrations.filter(
     r => r.child && r.child.parent_id === user?.id
   );
-  const schedules = dataService.getSchedules().filter(s => s.status === 'Open');
+  const schedules = allSchedules.filter(s => s.status === 'Open');
   const nextSchedule = schedules[0]; // Next upcoming schedule
 
   // Active registration (Waiting status)

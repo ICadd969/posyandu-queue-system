@@ -22,13 +22,13 @@ export default function LandingPage() {
   const { user, role, switchRole } = useAuth();
   const router = useRouter();
 
-  const handleDemoClient = () => {
-    switchRole('client');
+  const handleDemoClient = async () => {
+    await switchRole('client');
     router.push('/client');
   };
 
-  const handleDemoOperational = () => {
-    switchRole('operational');
+  const handleDemoOperational = async () => {
+    await switchRole('operational');
     router.push('/operational');
   };
 

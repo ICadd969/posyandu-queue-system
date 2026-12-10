@@ -8,6 +8,7 @@ export type Gender = 'Laki-laki' | 'Perempuan';
 
 export interface Profile {
   id: string;
+  email?: string;
   role: UserRole;
   full_name: string;
   phone: string;

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useToast } from '@/components/ui/toast';
 import { Button } from '@/components/ui/button';
@@ -14,17 +14,28 @@ export default function ClientProfilePage() {
 
   const [fullName, setFullName] = useState(user?.full_name || '');
   const [phone, setPhone] = useState(user?.phone || '');
+  const [saving, setSaving] = useState(false);
 
-  const handleSave = (e: React.FormEvent) => {
+  useEffect(() => {
+    if (user) {
+      setFullName(user.full_name || '');
+      setPhone(user.phone || '');
+    }
+  }, [user]);
+
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSaving(true);
     try {
-      updateProfile({
+      await updateProfile({
         full_name: fullName,
         phone,
       });
       toast.success('Profil Diperbarui', 'Data profil Anda telah berhasil disimpan.');
     } catch (err: any) {
       toast.error('Gagal Memperbarui', err.message);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -67,8 +78,8 @@ export default function ClientProfilePage() {
             </div>
 
             <div className="pt-4 border-t border-slate-100 flex justify-end">
-              <Button type="submit" className="bg-teal-600 hover:bg-teal-700 font-bold">
-                Simpan Perubahan
+              <Button type="submit" disabled={saving} className="bg-teal-600 hover:bg-teal-700 font-bold">
+                {saving ? 'Menyimpan...' : 'Simpan Perubahan'}
               </Button>
             </div>
           </form>

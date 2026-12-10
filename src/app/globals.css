@@ -1,6 +1,6 @@
-@import 'tailwindcss/base';
-@import 'tailwindcss/components';
-@import 'tailwindcss/utilities';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
 @layer base {
   :root {
@@ -70,6 +70,7 @@
   * {
     @apply border-border;
   }
+
   body {
     @apply bg-background text-foreground antialiased font-sans selection:bg-teal-100 selection:text-teal-900;
   }
@@ -80,13 +81,16 @@
   width: 6px;
   height: 6px;
 }
+
 ::-webkit-scrollbar-track {
   background: transparent;
 }
+
 ::-webkit-scrollbar-thumb {
   background: #cbd5e1;
   border-radius: 9999px;
 }
+
 ::-webkit-scrollbar-thumb:hover {
   background: #0d9488;
 }
@@ -96,9 +100,12 @@
   body * {
     visibility: hidden;
   }
-  #printable-ticket, #printable-ticket * {
+
+  #printable-ticket,
+  #printable-ticket * {
     visibility: visible;
   }
+
   #printable-ticket {
     position: absolute;
     left: 0;

@@ -1,7 +1,8 @@
 'use client';
 
-import React, { Suspense, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { dataService } from '@/services/dataService';
 import { Registration } from '@/types';
@@ -16,18 +17,40 @@ import { AlertCircle, Baby, Calendar, ShieldAlert } from 'lucide-react';
 function RegisterFormContent() {
   const { user } = useAuth();
   const toast = useToast();
+  const queryClient = useQueryClient();
   const searchParams = useSearchParams();
   const defaultScheduleId = searchParams.get('scheduleId');
 
-  const children = dataService.getChildren(user?.id);
-  const schedules = dataService.getSchedules();
+  const { data: children = [] } = useQuery({
+    queryKey: ['children', user?.id],
+    queryFn: () => dataService.getChildren(user?.id),
+    enabled: !!user?.id,
+  });
 
-  const [selectedScheduleId, setSelectedScheduleId] = useState<string>(
-    defaultScheduleId || schedules.find(s => s.status === 'Open')?.id || ''
-  );
-  const [selectedChildId, setSelectedChildId] = useState<string>(children[0]?.id || '');
+  const { data: schedules = [] } = useQuery({
+    queryKey: ['schedules'],
+    queryFn: () => dataService.getSchedules(),
+    enabled: !!user?.id,
+  });
+
+  const [selectedScheduleId, setSelectedScheduleId] = useState<string>(defaultScheduleId || '');
+  const [selectedChildId, setSelectedChildId] = useState<string>('');
   const [createdTicket, setCreatedTicket] = useState<Registration | null>(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!selectedScheduleId && schedules.length > 0) {
+      setSelectedScheduleId(
+        defaultScheduleId || schedules.find(s => s.status === 'Open')?.id || ''
+      );
+    }
+  }, [schedules, defaultScheduleId, selectedScheduleId]);
+
+  useEffect(() => {
+    if (!selectedChildId && children.length > 0) {
+      setSelectedChildId(children[0].id);
+    }
+  }, [children, selectedChildId]);
 
   const selectedSchedule = schedules.find(s => s.id === selectedScheduleId);
 
@@ -36,7 +59,7 @@ function RegisterFormContent() {
   const isQuotaAvailable = selectedSchedule ? (selectedSchedule.remaining_quota || 0) > 0 : false;
   const isScheduleOpen = selectedSchedule?.status === 'Open';
 
-  const handleRegisterSubmit = (e: React.FormEvent) => {
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedScheduleId || !selectedChildId) {
       toast.error('Pilih Jadwal & Anak', 'Silakan pilih jadwal dan anak yang ingin didaftarkan.');
@@ -45,12 +68,14 @@ function RegisterFormContent() {
 
     setLoading(true);
     try {
-      const registration = dataService.createRegistration(selectedChildId, selectedScheduleId);
+      const registration = await dataService.createRegistration(selectedChildId, selectedScheduleId);
       toast.success(
         'Pendaftaran Berhasil!',
         `Nomor antrian anak Anda adalah ${registration.queue_number}`
       );
       setCreatedTicket(registration);
+      await queryClient.invalidateQueries({ queryKey: ['schedules'] });
+      await queryClient.invalidateQueries({ queryKey: ['registrations'] });
     } catch (err: any) {
       toast.error('Pendaftaran Gagal', err.message || 'Terjadi kesalahan.');
     } finally {

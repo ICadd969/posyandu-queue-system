@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { dataService } from '@/services/dataService';
 import { Child } from '@/types';
@@ -15,41 +16,45 @@ import { Baby, Calendar, Edit2, Plus, Trash2, User } from 'lucide-react';
 export default function ClientChildrenPage() {
   const { user } = useAuth();
   const toast = useToast();
+  const queryClient = useQueryClient();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingChild, setEditingChild] = useState<Child | null>(null);
 
-  const [children, setChildren] = useState<Child[]>(() =>
-    dataService.getChildren(user?.id)
-  );
+  const { data: children = [] } = useQuery({
+    queryKey: ['children', user?.id],
+    queryFn: () => dataService.getChildren(user?.id),
+    enabled: !!user?.id,
+  });
 
-  const refreshChildren = () => {
-    setChildren(dataService.getChildren(user?.id));
+  const refreshChildren = async () => {
+    await queryClient.invalidateQueries({ queryKey: ['children'] });
+    await queryClient.invalidateQueries({ queryKey: ['registrations'] });
   };
 
-  const handleCreateOrUpdate = (data: any) => {
+  const handleCreateOrUpdate = async (data: any) => {
     try {
       if (editingChild) {
-        dataService.updateChild(editingChild.id, data);
+        await dataService.updateChild(editingChild.id, data);
         toast.success('Data Berhasil Diperbarui', `Data ${data.full_name} telah diperbarui.`);
       } else {
-        dataService.createChild({
+        await dataService.createChild({
           ...data,
-          parent_id: user?.id || 'parent-202',
+          parent_id: user?.id || '',
         });
         toast.success('Anak Berhasil Ditambahkan', `Data ${data.full_name} berhasil disimpan.`);
       }
-      refreshChildren();
+      await refreshChildren();
     } catch (err: any) {
       toast.error('Gagal Menyimpan', err.message || 'Terjadi kesalahan');
     }
   };
 
-  const handleDelete = (id: string, name: string) => {
+  const handleDelete = async (id: string, name: string) => {
     if (confirm(`Apakah Anda yakin ingin menghapus data anak ${name}?`)) {
       try {
-        dataService.deleteChild(id);
+        await dataService.deleteChild(id);
         toast.success('Data Dihapus', `Data anak ${name} berhasil dihapus.`);
-        refreshChildren();
+        await refreshChildren();
       } catch (err: any) {
         toast.error('Gagal Menghapus', err.message);
       }

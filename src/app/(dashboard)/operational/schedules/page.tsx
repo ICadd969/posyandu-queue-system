@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { dataService } from '@/services/dataService';
 import { Schedule } from '@/types';
 import { useToast } from '@/components/ui/toast';
@@ -13,49 +14,56 @@ import { Calendar, Clock, Edit2, Plus, Trash2, Users } from 'lucide-react';
 
 export default function OperationalSchedulesPage() {
   const toast = useToast();
-  const [schedules, setSchedules] = useState<Schedule[]>(() => dataService.getSchedules());
+  const queryClient = useQueryClient();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingSchedule, setEditingSchedule] = useState<Schedule | null>(null);
 
-  const refreshSchedules = () => {
-    setSchedules(dataService.getSchedules());
+  const { data: schedules = [] } = useQuery({
+    queryKey: ['schedules'],
+    queryFn: () => dataService.getSchedules(),
+  });
+
+  const refreshSchedules = async () => {
+    await queryClient.invalidateQueries({ queryKey: ['schedules'] });
+    await queryClient.invalidateQueries({ queryKey: ['stats'] });
+    await queryClient.invalidateQueries({ queryKey: ['registrations'] });
   };
 
-  const handleCreateOrUpdate = (data: any) => {
+  const handleCreateOrUpdate = async (data: any) => {
     try {
       if (editingSchedule) {
-        dataService.updateSchedule(editingSchedule.id, data);
+        await dataService.updateSchedule(editingSchedule.id, data);
         toast.success('Jadwal Diperbarui', `Jadwal "${data.title}" berhasil disimpan.`);
       } else {
-        dataService.createSchedule(data);
+        await dataService.createSchedule(data);
         toast.success('Jadwal Dibuat', `Jadwal "${data.title}" telah ditambahkan.`);
       }
-      refreshSchedules();
+      await refreshSchedules();
     } catch (err: any) {
       toast.error('Gagal Menyimpan Jadwal', err.message);
     }
   };
 
-  const toggleStatus = (sched: Schedule) => {
+  const toggleStatus = async (sched: Schedule) => {
     try {
       const newStatus = sched.status === 'Open' ? 'Closed' : 'Open';
-      dataService.updateSchedule(sched.id, { status: newStatus });
+      await dataService.updateSchedule(sched.id, { status: newStatus });
       toast.success(
         'Status Jadwal Diubah',
         `Pendaftaran jadwal "${sched.title}" telah di-set ke ${newStatus}.`
       );
-      refreshSchedules();
+      await refreshSchedules();
     } catch (err: any) {
       toast.error('Gagal Mengubah Status', err.message);
     }
   };
 
-  const handleDelete = (id: string, title: string) => {
+  const handleDelete = async (id: string, title: string) => {
     if (confirm(`Apakah Anda yakin ingin menghapus jadwal "${title}"?`)) {
       try {
-        dataService.deleteSchedule(id);
+        await dataService.deleteSchedule(id);
         toast.success('Jadwal Dihapus', `Jadwal "${title}" telah dihapus.`);
-        refreshSchedules();
+        await refreshSchedules();
       } catch (err: any) {
         toast.error('Gagal Menghapus', err.message);
       }

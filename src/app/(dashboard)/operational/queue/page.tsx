@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { dataService } from '@/services/dataService';
 import { QueueStatus, Registration } from '@/types';
 import { useToast } from '@/components/ui/toast';
@@ -13,33 +14,47 @@ import { Baby, Calendar, CheckCircle2, Clock, QrCode, RefreshCw, XCircle } from 
 
 export default function OperationalQueueBoardPage() {
   const toast = useToast();
-  const schedules = dataService.getSchedules();
+  const queryClient = useQueryClient();
 
-  const [selectedScheduleId, setSelectedScheduleId] = useState<string>(
-    schedules[0]?.id || ''
-  );
-  const [registrations, setRegistrations] = useState<Registration[]>(() =>
-    dataService.getRegistrations(undefined, selectedScheduleId)
-  );
+  const { data: schedules = [] } = useQuery({
+    queryKey: ['schedules'],
+    queryFn: () => dataService.getSchedules(),
+  });
+
+  const [selectedScheduleId, setSelectedScheduleId] = useState<string>('');
   const [selectedTicket, setSelectedTicket] = useState<Registration | null>(null);
 
-  const refreshQueue = (schedId: string = selectedScheduleId) => {
-    setRegistrations(dataService.getRegistrations(undefined, schedId));
+  useEffect(() => {
+    if (!selectedScheduleId && schedules.length > 0) {
+      setSelectedScheduleId(schedules[0].id);
+    }
+  }, [schedules, selectedScheduleId]);
+
+  const { data: registrations = [], refetch } = useQuery({
+    queryKey: ['registrations', 'queue', selectedScheduleId],
+    queryFn: () => dataService.getRegistrations(undefined, selectedScheduleId),
+    enabled: !!selectedScheduleId,
+    refetchInterval: 10000,
+  });
+
+  const refreshQueue = async () => {
+    await refetch();
   };
 
   const handleScheduleSelect = (id: string) => {
     setSelectedScheduleId(id);
-    refreshQueue(id);
   };
 
-  const handleStatusUpdate = (id: string, newStatus: QueueStatus) => {
+  const handleStatusUpdate = async (id: string, newStatus: QueueStatus) => {
     try {
-      dataService.updateRegistrationStatus(id, newStatus);
+      await dataService.updateRegistrationStatus(id, newStatus);
       toast.success(
         'Antrian Diperbarui',
         `Nomor antrian diubah menjadi ${newStatus === 'Completed' ? 'Selesai' : 'Dibatalkan'}.`
       );
-      refreshQueue();
+      await queryClient.invalidateQueries({ queryKey: ['registrations'] });
+      await queryClient.invalidateQueries({ queryKey: ['stats'] });
+      await queryClient.invalidateQueries({ queryKey: ['schedules'] });
     } catch (err: any) {
       toast.error('Gagal Mengubah Status', err.message);
     }

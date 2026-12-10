@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { dataService } from '@/services/dataService';
-import { QueueStatus, Registration } from '@/types';
+import { OperationalStats, QueueStatus } from '@/types';
 import { useToast } from '@/components/ui/toast';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -24,32 +25,54 @@ import {
   XCircle,
 } from 'lucide-react';
 
+const EMPTY_STATS: OperationalStats = {
+  totalParticipants: 0,
+  totalRegistrations: 0,
+  upcomingSchedulesCount: 0,
+  todayRegistrationsCount: 0,
+  waitingCount: 0,
+  completedCount: 0,
+  cancelledCount: 0,
+};
+
 export default function OperationalDashboardPage() {
   const toast = useToast();
-  const [stats, setStats] = useState(() => dataService.getOperationalStats());
-  const [registrations, setRegistrations] = useState<Registration[]>(() =>
-    dataService.getRegistrations()
-  );
+  const queryClient = useQueryClient();
 
-  const refreshData = () => {
-    setStats(dataService.getOperationalStats());
-    setRegistrations(dataService.getRegistrations());
-  };
+  const { data: stats = EMPTY_STATS } = useQuery({
+    queryKey: ['stats'],
+    queryFn: () => dataService.getOperationalStats(),
+    refetchInterval: 10000,
+  });
 
-  const handleStatusChange = (id: string, newStatus: QueueStatus) => {
+  const { data: registrations = [] } = useQuery({
+    queryKey: ['registrations', 'operational'],
+    queryFn: () => dataService.getRegistrations(),
+    refetchInterval: 10000,
+  });
+
+  const { data: schedules = [] } = useQuery({
+    queryKey: ['schedules'],
+    queryFn: () => dataService.getSchedules(),
+    refetchInterval: 10000,
+  });
+
+  const handleStatusChange = async (id: string, newStatus: QueueStatus) => {
     try {
-      dataService.updateRegistrationStatus(id, newStatus);
+      await dataService.updateRegistrationStatus(id, newStatus);
       toast.success(
         'Status Antrian Diperbarui',
         `Nomor antrian telah diubah menjadi ${newStatus === 'Completed' ? 'Selesai' : 'Dibatalkan'}.`
       );
-      refreshData();
+      await queryClient.invalidateQueries({ queryKey: ['stats'] });
+      await queryClient.invalidateQueries({ queryKey: ['registrations'] });
+      await queryClient.invalidateQueries({ queryKey: ['schedules'] });
     } catch (err: any) {
       toast.error('Gagal Memperbarui Status', err.message);
     }
   };
 
-  const upcomingSchedules = dataService.getSchedules().filter(s => s.status === 'Open');
+  const upcomingSchedules = schedules.filter(s => s.status === 'Open');
 
   return (
     <div className="space-y-6">

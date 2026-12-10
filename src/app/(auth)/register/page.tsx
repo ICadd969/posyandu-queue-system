@@ -16,7 +16,7 @@ export default function RegisterPage() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const { login } = useAuth();
+  const { register } = useAuth();
   const toast = useToast();
   const router = useRouter();
 
@@ -26,7 +26,12 @@ export default function RegisterPage() {
 
     try {
       // Register parent account
-      const user = await login(email, password, 'client');
+      await register({
+        full_name: fullName,
+        phone,
+        email,
+        password,
+      });
       toast.success('Pendaftaran Akun Berhasil', `Selamat datang, ${fullName}! Silakan daftarkan anak Anda.`);
       router.push('/client');
     } catch (err: any) {
