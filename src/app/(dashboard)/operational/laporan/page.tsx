@@ -255,7 +255,22 @@ export default function LaporanPemeriksaanPage() {
             </label>
             <select
               value={subReport}
-              onChange={e => setSubReport(e.target.value)}
+              onChange={e => {
+                const val = e.target.value;
+                setSubReport(val);
+                let nextCat = category;
+                if (val === 'balita' || val === 'imunisasi' || val === 'vitamin_a' || val === 'pmt') {
+                  nextCat = 'Balita';
+                } else if (val === 'kehamilan') {
+                  nextCat = 'Ibu Hamil';
+                } else if (val === 'Remaja' || val === 'Lansia') {
+                  nextCat = val;
+                } else if (val === 'all') {
+                  nextCat = 'all';
+                }
+                setCategory(nextCat);
+                setAppliedFilters({ subReport: val, category: nextCat, month, year });
+              }}
               className="w-full h-10 rounded-xl bg-[#0b1322] border border-slate-700/80 px-3 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
             >
               {SUB_REPORTS.map(s => (
@@ -272,7 +287,11 @@ export default function LaporanPemeriksaanPage() {
             </label>
             <select
               value={category}
-              onChange={e => setCategory(e.target.value)}
+              onChange={e => {
+                const val = e.target.value;
+                setCategory(val);
+                setAppliedFilters(prev => ({ ...prev, category: val }));
+              }}
               className="w-full h-10 rounded-xl bg-[#0b1322] border border-slate-700/80 px-3 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
             >
               <option value="all">Semua Kategori</option>
@@ -289,7 +308,11 @@ export default function LaporanPemeriksaanPage() {
             </label>
             <select
               value={month}
-              onChange={e => setMonth(e.target.value)}
+              onChange={e => {
+                const val = e.target.value;
+                setMonth(val);
+                setAppliedFilters(prev => ({ ...prev, month: val }));
+              }}
               className="w-full h-10 rounded-xl bg-[#0b1322] border border-slate-700/80 px-3 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
             >
               {MONTHS.map(m => (
@@ -306,7 +329,11 @@ export default function LaporanPemeriksaanPage() {
             </label>
             <select
               value={year}
-              onChange={e => setYear(e.target.value)}
+              onChange={e => {
+                const val = e.target.value;
+                setYear(val);
+                setAppliedFilters(prev => ({ ...prev, year: val }));
+              }}
               className="w-full h-10 rounded-xl bg-[#0b1322] border border-slate-700/80 px-3 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
             >
               <option value="all">Semua Tahun</option>
