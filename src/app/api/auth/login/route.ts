@@ -18,6 +18,9 @@ export async function POST(request: NextRequest) {
     }
 
     const user = await authenticateUser(parsed.data.email, parsed.data.password);
+    if (user.role !== 'operational') {
+      throw new AppError('Akses ditolak. Hanya Operator Posyandu yang dapat masuk.', 403);
+    }
     setSessionCookie(user.id, user.role);
 
     return NextResponse.json({ user });

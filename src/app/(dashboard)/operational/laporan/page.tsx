@@ -3,8 +3,10 @@
 import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { dataService } from '@/services/dataService';
+import { exportReportPdf, getReportColumnsAndRows } from '@/lib/pdf/exportReportPdf';
 import { ParticipantCategory } from '@/types';
 import {
+  Activity,
   Baby,
   FileSpreadsheet,
   FileText,
@@ -13,9 +15,19 @@ import {
   Printer,
   RotateCcw,
   Search,
-  Activity,
   Users,
 } from 'lucide-react';
+
+const SUB_REPORTS = [
+  { value: 'all', label: 'Laporan Pemeriksaan (Semua Peserta)' },
+  { value: 'balita', label: 'Laporan Pemeriksaan Balita' },
+  { value: 'kehamilan', label: 'Laporan Pemeriksaan Kehamilan (Ibu Hamil)' },
+  { value: 'imunisasi', label: 'Laporan Imunisasi Balita' },
+  { value: 'vitamin_a', label: 'Laporan Vitamin A' },
+  { value: 'pmt', label: 'Laporan PMT Balita' },
+  { value: 'Remaja', label: 'Laporan Kesehatan Remaja' },
+  { value: 'Lansia', label: 'Laporan Kesehatan Lansia' },
+];
 
 const MONTHS = [
   { value: 'all', label: 'Semua Bulan' },
@@ -40,13 +52,6 @@ const CATEGORY_BADGE: Record<ParticipantCategory, string> = {
   Balita: 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30',
 };
 
-function formatShortDate(isoDate: string): string {
-  if (!isoDate) return '-';
-  const parts = isoDate.split('-');
-  if (parts.length !== 3) return isoDate;
-  return `${parts[2]}/${parts[1]}/${parts[0]}`;
-}
-
 export default function LaporanPemeriksaanPage() {
   const [subReport, setSubReport] = useState('all');
   const [category, setCategory] = useState('all');
@@ -54,6 +59,7 @@ export default function LaporanPemeriksaanPage() {
   const [year, setYear] = useState('2026');
 
   const [appliedFilters, setAppliedFilters] = useState({
+    subReport: 'all',
     category: 'all',
     month: '08',
     year: '2026',
@@ -66,21 +72,54 @@ export default function LaporanPemeriksaanPage() {
 
   const { data: examinations = [], isFetching } = useQuery({
     queryKey: ['examinations', appliedFilters],
-    queryFn: () => dataService.getExaminations(appliedFilters),
+    queryFn: () =>
+      dataService.getExaminations({
+        category: appliedFilters.category,
+        month: appliedFilters.month,
+        year: appliedFilters.year,
+      }),
   });
 
   const counts = useMemo(() => {
     return {
-      total: participants.length,
+      totalParticipants: participants.length,
+      totalExaminations: examinations.length,
       balita: participants.filter(p => p.category === 'Balita').length,
       ibuHamil: participants.filter(p => p.category === 'Ibu Hamil').length,
       remaja: participants.filter(p => p.category === 'Remaja').length,
       lansia: participants.filter(p => p.category === 'Lansia').length,
     };
-  }, [participants]);
+  }, [participants, examinations]);
+
+  const monthLabel =
+    MONTHS.find(m => m.value === appliedFilters.month)?.label || 'Semua Bulan';
+  const subReportLabel =
+    SUB_REPORTS.find(s => s.value === appliedFilters.subReport)?.label ||
+    'Laporan Pemeriksaan (Semua Peserta)';
+
+  const { head: tableHead, body: tableBody } = useMemo(
+    () =>
+      getReportColumnsAndRows(
+        examinations,
+        appliedFilters.subReport,
+        appliedFilters.category
+      ),
+    [examinations, appliedFilters.subReport, appliedFilters.category]
+  );
 
   const handleApply = () => {
-    setAppliedFilters({ category, month, year });
+    let effectiveCategory = category;
+    if (subReport === 'balita' || subReport === 'imunisasi' || subReport === 'vitamin_a' || subReport === 'pmt') {
+      effectiveCategory = 'Balita';
+      setCategory('Balita');
+    } else if (subReport === 'kehamilan') {
+      effectiveCategory = 'Ibu Hamil';
+      setCategory('Ibu Hamil');
+    } else if (subReport === 'Remaja' || subReport === 'Lansia') {
+      effectiveCategory = subReport;
+      setCategory(subReport);
+    }
+    setAppliedFilters({ subReport, category: effectiveCategory, month, year });
   };
 
   const handleReset = () => {
@@ -88,7 +127,7 @@ export default function LaporanPemeriksaanPage() {
     setCategory('all');
     setMonth('all');
     setYear('all');
-    setAppliedFilters({ category: 'all', month: 'all', year: 'all' });
+    setAppliedFilters({ subReport: 'all', category: 'all', month: 'all', year: 'all' });
   };
 
   const handlePrint = () => {
@@ -97,15 +136,107 @@ export default function LaporanPemeriksaanPage() {
     }
   };
 
+  const handleExportPdf = () => {
+    exportReportPdf({
+      examinations,
+      subReportLabel,
+      subReportKey: appliedFilters.subReport,
+      category: appliedFilters.category,
+      monthLabel,
+      year: appliedFilters.year,
+      counts,
+    });
+  };
+
+  const todayFormatted = new Date().toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+
   return (
     <div className="space-y-5">
-      {/* Print-only Official Header */}
-      <div className="hidden print:block border-b-2 border-slate-900 pb-3 mb-4 text-slate-900">
-        <h1 className="text-lg font-bold uppercase">Laporan Pemeriksaan Posyandu — SIDIPAKE</h1>
-        <p className="text-xs">Dicetak pada: {new Date().toLocaleDateString('id-ID')}</p>
+      {/* ================= PRINT-ONLY FORMAL A4 DOCUMENT ================= */}
+      <div className="hidden print:block bg-white text-black font-sans">
+        {/* Header */}
+        <div className="text-center pb-3 border-b-2 border-teal-600">
+          <h1 className="text-lg font-bold text-blue-700 tracking-wide">
+            POSYANDU KECUBUNG RW.07
+          </h1>
+          <p className="text-xs text-slate-700">
+            Kelurahan Karang Tengah, Kecamatan Karang Tengah, Kota Tangerang
+          </p>
+        </div>
+
+        {/* Title & Period */}
+        <div className="text-center my-4">
+          <h2 className="text-base font-bold text-black uppercase">LAPORAN POSYANDU</h2>
+          <p className="text-xs text-black mt-1">
+            Periode: BULAN {monthLabel.toUpperCase()}{' '}
+            {appliedFilters.year === 'all' ? 'SEMUA TAHUN' : appliedFilters.year} | Kategori:{' '}
+            {appliedFilters.category === 'all' ? 'Semua Kategori' : appliedFilters.category} | Jenis:{' '}
+            {subReportLabel}
+          </p>
+        </div>
+
+        {/* Summary */}
+        <div className="border border-slate-300 bg-slate-50 rounded px-3 py-2 mb-4 text-[11px] text-center text-black">
+          Total Peserta: <strong>{counts.totalParticipants}</strong> &nbsp;|&nbsp; Total Pemeriksaan:{' '}
+          <strong>{counts.totalExaminations}</strong> &nbsp;|&nbsp; Balita:{' '}
+          <strong>{counts.balita}</strong> &nbsp;|&nbsp; Ibu Hamil:{' '}
+          <strong>{counts.ibuHamil}</strong> &nbsp;|&nbsp; Remaja:{' '}
+          <strong>{counts.remaja}</strong> &nbsp;|&nbsp; Lansia:{' '}
+          <strong>{counts.lansia}</strong>
+        </div>
+
+        {/* Formal Table */}
+        <table className="w-full border-collapse border border-slate-400 text-[10px] text-black">
+          <thead>
+            <tr className="bg-teal-600 text-white">
+              {tableHead.map(col => (
+                <th key={col} className="border border-slate-400 px-2 py-1.5 text-left font-bold">
+                  {col}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {tableBody.length > 0 ? (
+              tableBody.map((row, idx) => (
+                <tr key={idx} className={idx % 2 === 1 ? 'bg-slate-50' : 'bg-white'}>
+                  {row.map((cell, cIdx) => (
+                    <td key={cIdx} className="border border-slate-400 px-2 py-1.5">
+                      {cell}
+                    </td>
+                  ))}
+                </tr>
+              ))
+            ) : (
+              <tr>
+                <td
+                  colSpan={tableHead.length}
+                  className="border border-slate-400 px-2 py-4 text-center italic"
+                >
+                  Tidak ada data pemeriksaan pada periode/filter ini.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+
+        {/* Signature Block */}
+        <div className="mt-10 flex justify-end">
+          <div className="w-60 text-xs text-black">
+            <p>Tangerang, {todayFormatted}</p>
+            <p>Operator Posyandu Kecubung</p>
+            <div className="h-16" />
+            <p>( __________________________ )</p>
+            <p className="font-bold mt-1">Operator Posyandu</p>
+          </div>
+        </div>
       </div>
 
-      {/* Subtitle */}
+      {/* ================= SCREEN DASHBOARD UI ================= */}
       <p className="text-xs text-slate-400 print:hidden">
         Laporan data peserta, hasil pengukuran balita, imunisasi, Vitamin A, PMT, dan pemeriksaan kehamilan
       </p>
@@ -127,9 +258,11 @@ export default function LaporanPemeriksaanPage() {
               onChange={e => setSubReport(e.target.value)}
               className="w-full h-10 rounded-xl bg-[#0b1322] border border-slate-700/80 px-3 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
             >
-              <option value="all">Laporan Pemeriksaan (Semua Peserta)</option>
-              <option value="pengukuran">Laporan Pengukuran &amp; Gizi</option>
-              <option value="kehamilan">Laporan Pemeriksaan Kehamilan</option>
+              {SUB_REPORTS.map(s => (
+                <option key={s.value} value={s.value}>
+                  {s.label}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -184,7 +317,6 @@ export default function LaporanPemeriksaanPage() {
           </div>
         </div>
 
-        {/* Action Buttons */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <div className="flex items-center gap-2.5">
             <button
@@ -213,7 +345,7 @@ export default function LaporanPemeriksaanPage() {
             </button>
             <button
               type="button"
-              onClick={handlePrint}
+              onClick={handleExportPdf}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition-colors shadow-md shadow-rose-600/20"
             >
               <FileText className="h-3.5 w-3.5" /> Export PDF
@@ -223,14 +355,14 @@ export default function LaporanPemeriksaanPage() {
       </div>
 
       {/* 5 Summary Stat Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 print:hidden">
         <div className="rounded-2xl bg-[#111b2e] border border-slate-800/90 p-4 flex items-center gap-3.5">
           <div className="h-10 w-10 rounded-xl bg-sky-500/15 text-sky-400 flex items-center justify-center shrink-0">
             <Users className="h-5 w-5" />
           </div>
           <div>
             <div className="text-[11px] text-slate-400">Total Peserta</div>
-            <div className="text-xl font-black text-white">{counts.total}</div>
+            <div className="text-xl font-black text-white">{counts.totalParticipants}</div>
           </div>
         </div>
 
@@ -275,85 +407,61 @@ export default function LaporanPemeriksaanPage() {
         </div>
       </div>
 
-      {/* Report Data Table */}
-      <div className="rounded-2xl bg-[#111b2e] border border-slate-800/90 overflow-hidden shadow-lg">
+      {/* Screen Data Table */}
+      <div className="rounded-2xl bg-[#111b2e] border border-slate-800/90 overflow-hidden shadow-lg print:hidden">
         <div className="px-5 py-4 border-b border-slate-800/80 flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm font-bold text-white">
             <FileSpreadsheet className="h-4 w-4 text-sky-400" />
-            Tampilan Data Laporan: Laporan Pemeriksaan (Semua Peserta)
+            Tampilan Data Laporan: {subReportLabel}
           </div>
-          {isFetching && (
-            <span className="text-[11px] text-sky-400">Memuat data...</span>
-          )}
+          {isFetching && <span className="text-[11px] text-sky-400">Memuat data...</span>}
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-800/80 text-[10px] font-bold uppercase tracking-wider text-slate-400 bg-[#0d1526]">
-                <th className="py-3 px-4">NO</th>
-                <th className="py-3 px-4">NAMA PESERTA</th>
-                <th className="py-3 px-4">NIK</th>
-                <th className="py-3 px-4">KATEGORI</th>
-                <th className="py-3 px-4">TANGGAL</th>
-                <th className="py-3 px-4">BB / TB</th>
-                <th className="py-3 px-4">TD / SUHU</th>
-                <th className="py-3 px-4">KETERANGAN KLINIS</th>
-                <th className="py-3 px-4">CATATAN / KELUHAN</th>
+                {tableHead.map(col => (
+                  <th key={col} className="py-3 px-4">
+                    {col}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/60 text-xs">
-              {examinations.length > 0 ? (
-                examinations.map((exam, idx) => {
-                  const p = exam.participant;
-                  const bbTb =
-                    exam.weight_kg && exam.height_cm
-                      ? `${exam.weight_kg} kg / ${exam.height_cm} cm`
-                      : exam.weight_kg
-                      ? `${exam.weight_kg} kg`
-                      : '-';
-                  const tdSuhu =
-                    exam.blood_pressure && exam.temperature_c
-                      ? `${exam.blood_pressure} (${exam.temperature_c}°C)`
-                      : exam.blood_pressure || (exam.temperature_c ? `${exam.temperature_c}°C` : '-');
-
-                  return (
-                    <tr key={exam.id} className="hover:bg-slate-800/30 transition-colors">
-                      <td className="py-3.5 px-4 text-slate-400">{idx + 1}</td>
-                      <td className="py-3.5 px-4 font-bold text-white">
-                        {p?.full_name || '-'}
-                      </td>
-                      <td className="py-3.5 px-4 text-slate-400 font-mono text-[11px]">
-                        {p?.nik || '-'}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        {p?.category && (
-                          <span
-                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                              CATEGORY_BADGE[p.category]
-                            }`}
-                          >
-                            {p.category}
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4 text-slate-300">
-                        {formatShortDate(exam.exam_date)}
-                      </td>
-                      <td className="py-3.5 px-4 text-slate-200 font-medium">{bbTb}</td>
-                      <td className="py-3.5 px-4 text-slate-200">{tdSuhu}</td>
-                      <td className="py-3.5 px-4 text-slate-300">
-                        {exam.clinical_notes || '-'}
-                      </td>
-                      <td className="py-3.5 px-4 text-slate-400">
-                        {exam.complaints || '-'}
-                      </td>
-                    </tr>
-                  );
-                })
+              {tableBody.length > 0 ? (
+                tableBody.map((row, idx) => (
+                  <tr key={idx} className="hover:bg-slate-800/30 transition-colors">
+                    {row.map((cell, cIdx) => {
+                      const isCategoryCol = tableHead[cIdx] === 'Kategori';
+                      const cat = cell as ParticipantCategory;
+                      return (
+                        <td
+                          key={cIdx}
+                          className={`py-3.5 px-4 ${
+                            cIdx === 1 ? 'font-bold text-white' : 'text-slate-300'
+                          }`}
+                        >
+                          {isCategoryCol && CATEGORY_BADGE[cat] ? (
+                            <span
+                              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold ${CATEGORY_BADGE[cat]}`}
+                            >
+                              {cell}
+                            </span>
+                          ) : (
+                            cell
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))
               ) : (
                 <tr>
-                  <td colSpan={9} className="py-10 text-center text-slate-500 text-xs italic">
+                  <td
+                    colSpan={tableHead.length}
+                    className="py-10 text-center text-slate-500 text-xs italic"
+                  >
                     Tidak ada data pemeriksaan yang sesuai dengan filter.
                   </td>
                 </tr>
